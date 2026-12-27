@@ -802,7 +802,7 @@ async function postScore(){
 document.addEventListener('submit', e => { if (e.target.id==='postForm'){ e.preventDefault(); postScore(); } });
 document.addEventListener('input', e => { if (e.target.id==='nick' || e.target.id==='netNick') nick = e.target.value; });
 
-/* 連線對戰：伺服器（Supabase 函式）決定一切，這裡每 1.2 秒問一次最新狀態，再照順序播放翻牌 */
+/* 連線對戰：伺服器（Supabase 函式）決定一切，這裡每 1.2 到 5 秒問一次最新狀態（見 netDelay），再照順序播放翻牌 */
 let NET = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const foeName = () => NET ? (NET.v?.foe || '對手') : '莊家';
@@ -857,6 +857,14 @@ async function netCall(fn, args){
   try { const v = await rpc(fn, {p_token:n.token, ...args}); if (NET===n) netView(v); return true; }
   catch(e){ if (NET===n){ n.err = '連線不穩，重試中……'; netBar(); } return false; }
 }
+// 等對手時問得勤，輪到自己或只是在等人時放慢，省 Supabase 流量
+function netDelay(){
+  const v = NET.v;
+  if (v.status==='wait') return 3000;
+  if (v.status==='over') return v.iAgain ? 2000 : Date.now()-NET.overAt > 60000 ? 5000 : 3000;
+  const iOwe = v.status==='bet' ? side(v.round)==='S' : !v.myPick;
+  return iOwe || busy ? 4000 : v.left > 45 ? 1200 : 2000;
+}
 function netPoll(){
   const n = NET; if (!n) return;
   clearTimeout(n.timer);
@@ -864,7 +872,7 @@ function netPoll(){
     if (NET!==n) return;
     await netCall('ecard_state', {});
     if (NET===n && !(n.v.status==='over' && (n.v.gone || (n.overAt && Date.now()-n.overAt > 600000)))) netPoll();
-  }, 1200);
+  }, netDelay());
 }
 function netStep(){
   if (!NET || busy) return;
@@ -903,7 +911,10 @@ async function netPlay(i){
   const n = NET, card = st.hand.splice(i,1)[0], round = st.round, turn = st.turn;
   st.myPick = card; n.sent = {k:round+'-'+turn, card}; ensureAudio();
   render(); sfx('place'); $('#slotMe .card')?.classList.add('drop');
-  if (!await netCall('ecard_pick', {p_round:round, p_turn:turn, p_card:card}) && NET===n && !busy){ n.sent = null; n.key = ''; netStep(); }
+  const ok = await netCall('ecard_pick', {p_round:round, p_turn:turn, p_card:card});
+  if (NET!==n) return;
+  if (!ok && !busy){ n.sent = null; n.key = ''; netStep(); }
+  netPoll();
 }
 // 總結畫面的「再來一把」：對方按了就在按鈕上方跳出詢問
 function netAgain(){
@@ -913,12 +924,15 @@ function netAgain(){
   ask.hidden = !text; btn.disabled = gone || v.iAgain;
 }
 async function netRematch(btn){
+  keepMatch(NET.token);
   btn.disabled = true;
   if (!await netCall('ecard_again', {}) && $('#ask')){ $('#ask').hidden = false; $('#ask').textContent = '沒有送出成功，請再按一次。'; btn.disabled = false; }
+  netPoll();
 }
 async function netBet(){
   const b = $('#panel .primary'); b.disabled = true;
   if (!await netCall('ecard_bet', {p_round:st.round, p_bet:Math.min(st.bet, maxBet())})) b.disabled = false;
+  netPoll();
 }
 function netLeave(btn){
   if (NET && NET.v.status!=='wait' && !btn.dataset.sure){ btn.dataset.sure = 1; btn.textContent = '確定認輸？'; setTimeout(() => { delete btn.dataset.sure; btn.textContent = '離開'; }, 3000); return; }
