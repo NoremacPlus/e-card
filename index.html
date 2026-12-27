@@ -163,6 +163,7 @@ button{font:inherit;color:inherit}
 .odds,.final{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink)}
 .odds div,.final div{padding:8px 12px;display:flex;flex-direction:column}
 .odds div+div,.final div+div{border-left:2px solid var(--ink)}
+.odds small{font-size:13px;font-weight:800;color:var(--tone);font-variant-numeric:tabular-nums}
 .odds span,.final span{font-size:12px;color:var(--tone)}
 .odds b,.final b{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
 .odds div:last-child b{color:var(--seal)}
@@ -558,7 +559,7 @@ function toOver(){ st.phase = 'over'; render(); setTimeout(() => { if (st.phase=
 function render(){
   const me = side(Math.min(st.round,total())), inGame = !['title','lobby','wait'].includes(st.phase);
   $('#round').textContent = `${Math.min(st.round,total())} / ${total()}`;
-  $('#side').textContent = inGame ? sideName(me) : '—';
+  $('#side').textContent = inGame ? NAMES[me] : '—';
   $('#chips').textContent = fmt(st.chips);
   $('#betv').textContent = st.phase==='turn' || st.phase==='roundEnd' ? fmt(st.bet) : '—';
   $('#foeLabel').textContent = foeName();
@@ -645,10 +646,11 @@ function betPanel(){
     <div class="vside" aria-hidden="true">${sideName(me)}</div>
     <div class="betcol">
       <p class="kicker">第 ${st.round} 局，共 ${total()} 局${swap}</p>
-      <h2 class="head">你這局是${sideName(me)}</h2>
+      <h2 class="head">你這局是${NAMES[me]}</h2>
       <div class="minis">${hand}</div>
       <p class="deal"><b class="${me==='E'?'gold':''}"><span>${NAMES[me]}牌x1</span></b><span>市民牌x4</span></p>
-      <div class="odds"><div><span>贏了</span><b>+${m.win} 倍</b></div><div><span>輸了</span><b>−${m.lose} 倍</b></div></div>
+      <div class="odds"><div><span>贏了（+${m.win} 倍）</span><b id="afterWin">${afterBet('win')}</b>${NET ? `<small id="foeWin">${foeAfter('win')}</small>` : ''}</div><div><span>輸了（−${m.lose} 倍）</span><b id="afterLose">${afterBet('lose')}</b>${NET ? `<small id="foeLose">${foeAfter('lose')}</small>` : ''}</div></div>
+      ${NET ? `<p class="payout">${capText()}</p>` : ''}
       <div class="betbox"><label for="betOut">押注籌碼</label><input id="betOut" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${fmt(st.bet)}"></div>
       <div class="pctrow" role="group" aria-label="依上限的百分比押注"><span>上限的</span>${[0,10,25,50,75,100].map(p => `<button class="ghost" data-act="betpct" data-p="${p}" type="button">${p}%</button>`).join('')}</div>
       <p class="payout" id="payout">${payoutText()}</p>
@@ -661,7 +663,19 @@ function payoutText(){
   return `贏了 +${fmt(NET ? Math.min(NET.v.foeChips, st.bet*m.win) : st.bet*m.win)}，輸了 −${fmt(Math.min(st.chips, st.bet*m.lose))}。目前持有 ${fmt(st.chips)}。`;
 }
 const snapBet = n => Math.min(maxBet(), Math.max(10, Math.floor(n/10)*10));
-function updateBet(typing){ if (!typing) $('#betOut').value = fmt(st.bet); $('#payout').textContent = payoutText(); }
+/* 押注後贏或輸，籌碼會變成多少；不夠再押一局就是遊戲結束 */
+const betDelta = res => { const m = mul(side(st.round)); return res==='win' ? Math.min(NET ? NET.v.foeChips : Infinity, st.bet*m.win) : -Math.min(st.chips, st.bet*m.lose); };
+const leftText = n => n < 10 ? '遊戲結束' : fmt(n);
+const afterBet = res => leftText(st.chips + betDelta(res));
+const foeAfter = res => `對手 ${leftText(NET.v.foeChips - betDelta(res))}`;
+/* 連線時由奴隸方押注：說明為什麼不能全押 */
+const capText = () => maxBet() < Math.floor(st.chips/10)*10
+  ? `這局最多押 ${fmt(maxBet())}：你贏了對手要賠 5 倍，他只有 ${fmt(NET.v.foeChips)}。` : `這局最多押 ${fmt(maxBet())}，也就是你全部的籌碼。`;
+function updateBet(typing){
+  if (!typing) $('#betOut').value = fmt(st.bet);
+  $('#payout').textContent = payoutText(); $('#afterWin').textContent = afterBet('win'); $('#afterLose').textContent = afterBet('lose');
+  if (NET){ $('#foeWin').textContent = foeAfter('win'); $('#foeLose').textContent = foeAfter('lose'); }
+}
 function endPanel(){
   const h = st.history[st.history.length-1];
   const winner = h.res==='win' ? h.me : h.cpu, loser = h.res==='win' ? h.cpu : h.me;
@@ -982,7 +996,7 @@ function waitPanel(){
 }
 function netWaitBet(){
   return `<div class="betgrid"><div class="vside" aria-hidden="true">皇帝方</div><div class="betcol">
-    <p class="kicker">第 ${st.round} 局，共 ${total()} 局</p><h2 class="head">你這局是皇帝方</h2><div class="minis">${['E','C','C','C','C'].map(t => cardHTML(t)).join('')}</div><p class="deal"><b class="gold"><span>皇帝牌x1</span></b><span>市民牌x4</span></p>
+    <p class="kicker">第 ${st.round} 局，共 ${total()} 局</p><h2 class="head">你這局是皇帝</h2><div class="minis">${['E','C','C','C','C'].map(t => cardHTML(t)).join('')}</div><p class="deal"><b class="gold"><span>皇帝牌x1</span></b><span>市民牌x4</span></p>
     <p class="sub"><b>等 ${esc(foeName())} 決定押注。</b>你贏拿 1 倍，輸要賠 5 倍。</p>
     <p class="payout">你有 ${fmt(st.chips)}，對手有 ${fmt(NET.v.foeChips)}。</p>${netBarHTML()}</div></div>`;
 }
