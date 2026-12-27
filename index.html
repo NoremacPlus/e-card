@@ -272,6 +272,12 @@ button{font:inherit;color:inherit}
 .ask{position:relative;align-self:flex-start;margin:0 0 -2px;background:var(--white);border:var(--line) solid var(--ink);padding:9px 14px;font-weight:800;font-size:16px;animation:rise .22s ease-out}
 .ask::before,.ask::after{content:"";position:absolute;left:34px;top:100%;border:11px solid transparent;border-top-color:var(--ink);border-bottom:0}
 .ask::after{left:38px;border-width:7px;border-bottom:0;border-top-color:var(--white)}
+.dots{display:inline-flex;gap:.16em;margin-left:.18em;vertical-align:.12em}
+.dots i{width:.17em;height:.17em;background:var(--ink);clip-path:circle();animation:wave 1.3s ease-in-out calc(var(--i)*.13s) infinite}
+@keyframes wave{0%,55%,100%{translate:0 0}27%{translate:0 -.42em}}
+.waited{margin:0;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
+.waittip{border:2px solid var(--ink);padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.waittip p{margin:0}
 .code{margin:0;font-family:var(--f-sfx);font-weight:900;font-size:clamp(56px,17vw,92px);line-height:1.1;letter-spacing:.08em;font-variant-numeric:tabular-nums}
 .netbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
 .primary:disabled{opacity:.45;cursor:default}
@@ -856,7 +862,7 @@ document.addEventListener('input', e => { if (e.target.id==='nick' || e.target.i
 let NET = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const foeName = () => NET?.v?.foe || '對手';
-const keepMatch = t => { try { t ? sessionStorage.setItem('ecard-match', t) : sessionStorage.removeItem('ecard-match'); } catch(e){} };
+const keepMatch = t => { try { t ? sessionStorage.setItem('ecard-match', t) : ['ecard-match','ecard-wait'].forEach(k => sessionStorage.removeItem(k)); } catch(e){} };
 const netHand = picked => { const a = [side(st.round), ...Array(5 - st.turn).fill('C')]; if (picked) removeOne(a, picked); return a; };
 
 function openLobby(msg){ netStop(); st = fresh(); st.phase = 'lobby'; st.msg = msg || ''; render(); }
@@ -878,9 +884,13 @@ async function netEnter(fn, args){
   try { localStorage.setItem('ecard-nick', nick.trim()); } catch(e){}
   netBegin(token, v);
 }
-function netBegin(token, v){
+function netBegin(token, v, resumed){
   st = fresh(); st.mode = 'net'; st.phase = ''; st.line = ''; busy = false;
-  NET = {token, v:null, sayn:0, saying:false, emoAt:0, chatAt:0, game:v.game, overAt:0, done:0, key:'', sent:null, err:'', at:0, timer:0};
+  NET = {token, v:null, fresh:v.status==='wait' || !v.log.length && v.round===1 && !resumed, waitAt:Date.now(), sayn:0, saying:false, emoAt:0, chatAt:0, game:v.game, overAt:0, done:0, key:'', sent:null, err:'', at:0, timer:0};
+  try {                              // 重新整理後接著算等待時間
+    if (resumed) NET.waitAt = +sessionStorage.getItem('ecard-wait') || NET.waitAt;
+    sessionStorage.setItem('ecard-wait', NET.waitAt);
+  } catch(e){}
   keepMatch(token);
   st.chips = v.start || 1000;
   for (const e of v.log){           // 重新整理後接回原本的對局
@@ -927,7 +937,8 @@ function netPoll(){
 function netStep(){
   if (!NET || busy) return;
   const v = NET.v;
-  if (v.status==='wait'){ if (st.phase!=='wait'){ st.phase = 'wait'; render(); } return; }
+  if (v.status==='wait'){ if (st.phase!=='wait'){ st.phase = 'wait'; render(); waitTick(); } return; }
+  if (NET.fresh){ NET.fresh = false; if (v.status==='bet') sfx('match'); }
   if (st.phase==='roundEnd') return netBar();
   const e = v.log[NET.done];
   if (e){
@@ -1030,7 +1041,14 @@ function netBar(){
     el.querySelector('[data-act=claim]').hidden = !(v.away || (!iOwe && !left));
   });
 }
-setInterval(netBar, 1000);
+/* 配對中：每秒更新等了多久，超過 3 分鐘提示先玩單人模式 */
+function waitTick(){
+  const el = $('#waited'); if (!el || !NET) return;
+  const sec = Math.max(0, Math.floor((Date.now()-NET.waitAt)/1000));
+  el.textContent = `已等 ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
+  if (sec >= 180) $('#waitTip').hidden = false;
+}
+setInterval(() => { netBar(); waitTick(); }, 1000);
 
 function lobbyPanel(){
   return `<h2 class="head">線上對戰</h2>
@@ -1051,7 +1069,9 @@ function lobbyPanel(){
 }
 function waitPanel(){
   const v = NET.v;
-  return (v.open ? `<h2 class="head">正在找對手……</h2><p class="sub">有人進來就會自動開始。這個頁面要開著。</p>`
+  return (v.open ? `<h2 class="head" aria-label="正在找對手">正在找對手<span class="dots" aria-hidden="true">${[0,1,2,3,4,5].map(i => `<i style="--i:${i}"></i>`).join('')}</span></h2>
+      <p class="waited" id="waited">已等 0:00</p><p class="sub">有人進來就會自動開始。這個頁面要開著。</p>
+      <div class="waittip" id="waitTip" role="status" hidden><p>等得有點久了，可以先玩單人模式，晚點再回來配對。</p><button class="ghost" data-act="home" type="button">先玩單人模式</button></div>`
     : `<p class="kicker">把這個房號給朋友</p><p class="code" id="code">${esc(v.code)}</p><p class="sub">朋友打開同一個網址，選「線上對戰」，輸入房號就會開始。這個頁面要開著。</p><p class="sub"><b>每人 ${fmt(v.start || 1000)} 籌碼，打 ${v.total} 局，你先當${v.flip ? '奴隸方' : '皇帝方'}。</b></p>`)
     + `<div class="actions">${v.open ? '' : '<button class="primary" data-act="copy" type="button">複製房號</button>'}<button class="ghost" data-act="leave" type="button">取消</button></div>`;
 }
@@ -1064,7 +1084,7 @@ function netWaitBet(){
 async function netResume(){
   let t = null; try { t = sessionStorage.getItem('ecard-match'); } catch(e){}
   if (!t || !LB.db) return;
-  try { const v = await rpc('ecard_state', {p_token:t}); if (st.phase==='title' && v && v.status!=='over') netBegin(t, v); else if (!v || v.status==='over') keepMatch(null); } catch(e){}
+  try { const v = await rpc('ecard_state', {p_token:t}); if (st.phase==='title' && v && v.status!=='over') netBegin(t, v, true); else if (!v || v.status==='over') keepMatch(null); } catch(e){}
 }
 
 function roomChips(){
@@ -1162,6 +1182,7 @@ function playSfx(k){
   else if (k==='say2'){ tone(620, .11, 'triangle', .2, 0, -130); tone(560, .16, 'triangle', .2, .16, -150); }
   else if (k==='say3'){ noise(.07, .4, 2600); tone(520, .11, 'sawtooth', .16, 0, -260); tone(560, .13, 'sawtooth', .16, .2, -300); }
   else if (k==='say4'){ tone(523, .16, 'square', .08); tone(784, .5, 'square', .08, .15); }
+  else if (k==='match'){ tone(523, .14, 'triangle', .2); tone(659, .14, 'triangle', .2, .13); tone(880, .55, 'triangle', .2, .26); }
   else if (k==='draw') tone(440, .18, 'triangle', .18);
   else if (k==='win'){ tone(294, .9, 'triangle', .16); tone(440, .9, 'triangle', .14, .08); tone(587, 1.1, 'triangle', .14, .16); }
   else if (k==='lose'){ tone(330, .5, 'triangle', .18, 0, -60); tone(220, 1, 'sawtooth', .09, .18, -70); tone(110, 1.1, 'sine', .14, .18); }
