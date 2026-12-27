@@ -267,9 +267,10 @@ button,label,input{touch-action:manipulation}
 @media (max-width:600px){
   .page{padding-block:10px 16px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));gap:8px}
   .strip{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px 10px}
-  .brand{grid-column:1/3;grid-row:1;font-size:28px;margin:0}
-  .tools{grid-column:3/5;grid-row:1;justify-self:end;gap:6px}
-  .tbtn{padding:6px 8px;white-space:nowrap}
+  .brand{grid-column:1/2;grid-row:1;font-size:28px;margin:0}
+  .tools{grid-column:2/5;grid-row:1;justify-self:end}
+  .tbtn{padding:6px 6px;font-size:12px;white-space:nowrap}
+  .tools{gap:4px}
   .stat b{font-size:16px;white-space:nowrap}
   .p-opp .in{flex-flow:row wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px 28px}
   .caption{align-self:center;max-width:calc(100% - 124px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -308,6 +309,7 @@ button,label,input{touch-action:manipulation}
       <button class="tbtn" data-act="rank" type="button">排行榜</button>
       <button class="tbtn" data-act="rules" type="button">規則</button>
       <button class="tbtn" data-act="mute" id="muteBtn" type="button">音效開</button>
+      <button class="tbtn" data-act="quit" id="leaveBtn" type="button" hidden>離開遊戲</button>
     </div>
   </header>
 
@@ -361,6 +363,14 @@ button,label,input{touch-action:manipulation}
     <table class="hist rank" id="rankTable"><thead><tr><th>名次</th><th>玩家</th><th class="num">籌碼</th></tr></thead><tbody id="rankBody"></tbody></table>
     <p class="payout" id="rankMsg" role="status"></p>
     <div class="actions"><button class="primary" data-act="closeRank" type="button">關閉</button></div>
+  </div>
+</div>
+<div class="overlay top" id="leave" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
+    <button class="close" data-act="closeLeave" type="button" aria-label="關閉">×</button>
+    <h2 class="head" id="leaveTitle">要離開這場嗎？</h2>
+    <p class="sub" id="leaveText"></p>
+    <div class="actions"><button class="primary" data-act="closeLeave" type="button">繼續玩</button><button class="ghost" data-act="home" type="button">離開遊戲</button></div>
   </div>
 </div>
 <div class="overlay top" id="rules" hidden>
@@ -471,6 +481,8 @@ const other = s => s === 'E' ? 'S' : 'E';
 const beats = (a,b) => (a==='E'&&b==='C') || (a==='C'&&b==='S') || (a==='S'&&b==='E');
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const pick = a => a[Math.floor(Math.random()*a.length)];
+/* 中途離開後，上一場還沒跑完的翻牌動作就不再執行 */
+const later = (fn, ms) => { const game = st; setTimeout(() => { if (st===game) fn(); }, ms); };
 const removeOne = (arr,t) => arr.splice(arr.indexOf(t),1);
 const total = () => NET?.v?.total || 12;
 const startChips = () => NET?.v?.start || 1000;
@@ -506,7 +518,7 @@ function cpuSet(){
   st.line = setLine();
   render(); sfx('place');
   $('#slotCpu .card')?.classList.add('drop');
-  setTimeout(() => { busy = false; renderHand(); if (!TOUCH) $('#hand .handcard')?.focus({preventScroll:true}); }, 420);
+  later(() => { busy = false; renderHand(); if (!TOUCH && $('#leave').hidden) $('#hand .handcard')?.focus({preventScroll:true}); }, 420);
 }
 function play(i){
   if (NET) return netPlay(i);
@@ -515,17 +527,16 @@ function play(i){
   st.myPick = st.hand.splice(i,1)[0];
   render(); sfx('place');
   $('#slotMe .card')?.classList.add('drop');
-  setTimeout(reveal, 560);
+  later(reveal, 560);
 }
 function reveal(){
-  const g = st, a = st.myPick, b = st.cpuPick;
+  const a = st.myPick, b = st.cpuPick;
   const res = beats(a,b) ? 'win' : beats(b,a) ? 'lose' : 'draw';
   const cpu = $('#slotCpu .card'), me = $('#slotMe .card');
   fill(cpu, b); fill(me, a);
   cpu.classList.add('up'); me.classList.add('up');
   st.revealed = true; sfx('flip');
-  setTimeout(() => {
-    if (st!==g) return;
+  later(() => {
     const winner = res==='win' ? a : b, loser = res==='win' ? b : a;
     st.banner = {cls:res, text:RES[res], sub: res==='draw' ? '市民對市民' : REL[winner+loser]};
     st.line = NET ? '' : pick(res==='draw' ? LINES.draw : res==='win' ? LINES.cpuLose : LINES.cpuWin);
@@ -537,7 +548,7 @@ function reveal(){
     }
     sfx(res);
   }, 520);
-  setTimeout(() => { if (st===g) settle(); }, res==='draw' ? 1500 : 1900);
+  later(settle, res==='draw' ? 1500 : 1900);
 }
 function settle(){
   const a = st.myPick, b = st.cpuPick;
@@ -562,6 +573,8 @@ function render(){
   const me = side(Math.min(st.round,total())), inGame = !['title','lobby','wait'].includes(st.phase);
   $('#round').textContent = `${Math.min(st.round,total())} / ${total()}`;
   $('#side').textContent = inGame ? NAMES[me] : '—';
+  $('#leaveBtn').hidden = !inGame || st.phase==='over';
+  if ($('#leaveBtn').hidden) $('#leave').hidden = true;
   $('#chips').textContent = fmt(st.chips);
   $('#betv').textContent = st.phase==='turn' || st.phase==='roundEnd' ? fmt(st.bet) : '—';
   $('#foeLabel').textContent = foeName();
@@ -626,7 +639,7 @@ function renderOverlay(){
     });
   }
   if (st.phase==='over') syncPost();
-  setTimeout(() => p.querySelector('.primary')?.focus({preventScroll:true}), 30);
+  setTimeout(() => { if ($('#leave').hidden) p.querySelector('.primary')?.focus({preventScroll:true}); }, 30);
 }
 const triHTML = () => `${cardHTML('E')}<span class="arrow">›</span>${cardHTML('C')}<span class="arrow">›</span>${cardHTML('S')}<span class="arrow">›</span>${cardHTML('E')}`;
 function titlePanel(){
@@ -722,6 +735,8 @@ function overPanel(){
 
 function openRules(){ $('#rulesTri').innerHTML = triHTML(); $('#rules').hidden = false; $('#rules .primary').focus({preventScroll:true}); }
 function closeRules(){ $('#rules').hidden = true; }
+function openLeave(){ $('#leaveText').textContent = NET ? `離開後這場算認輸，${foeName()} 會直接獲勝。` : '離開後會回到主畫面，這場的籌碼和戰績不會保留。'; $('#leave').hidden = false; $('#leave .primary').focus({preventScroll:true}); }
+function closeLeave(){ $('#leave').hidden = true; ($('#overlay:not([hidden]) .primary') || $('#leaveBtn')).focus({preventScroll:true}); }
 
 /* 排行榜：資料在 Supabase。下面兩個值本來就是公開的，可以放在網頁裡；secret 或 service_role 金鑰絕對不能放 */
 const SB_URL = 'https://eqtuepgzjdsyviuoetqe.supabase.co';
@@ -823,7 +838,7 @@ const keepMatch = t => { try { t ? sessionStorage.setItem('ecard-match', t) : se
 const netHand = picked => { const a = [side(st.round), ...Array(5 - st.turn).fill('C')]; if (picked) removeOne(a, picked); return a; };
 
 function openLobby(msg){ netStop(); st = fresh(); st.phase = 'lobby'; st.msg = msg || ''; render(); }
-function netStop(){ if (NET){ clearTimeout(NET.timer); if (NET.v?.status==='over') rpc('ecard_leave', {p_token:NET.token}).catch(() => {}); } NET = null; busy = false; keepMatch(null); }
+function netStop(){ if (NET){ clearTimeout(NET.timer); if (NET.v) rpc('ecard_leave', {p_token:NET.token}).catch(() => {}); } NET = null; busy = false; keepMatch(null); }
 
 async function netEnter(fn, args){
   if (NET || LB.entering) return;
@@ -955,7 +970,6 @@ async function netBet(){
 }
 function netLeave(btn){
   if (NET && NET.v.status!=='wait' && !btn.dataset.sure){ btn.dataset.sure = 1; btn.textContent = '確定認輸？'; setTimeout(() => { delete btn.dataset.sure; btn.textContent = '離開'; }, 3000); return; }
-  if (NET) rpc('ecard_leave', {p_token:NET.token}).catch(() => {});
   openLobby(NET.v.status==='wait' ? '' : '你離開了對局，這場算對手贏。');
 }
 const netBarHTML = () => '<div class="netbar"><span></span><button class="ghost sm" data-act="claim" type="button" hidden>判我贏</button><button class="ghost sm" data-act="leave" type="button">離開</button></div>';
@@ -1030,7 +1044,9 @@ document.addEventListener('click', e => {
   else if (act==='go'){ st.bet = Math.min(st.bet, maxBet()); startRound(); }
   else if (act==='next') nextRound();
   else if (act==='again') newGame(st.mode);
-  else if (act==='home'){ const m = st.mode==='net' ? 'calm' : st.mode; netStop(); st = fresh(); st.mode = m; render(); }
+  else if (act==='quit') openLeave();
+  else if (act==='closeLeave') closeLeave();
+  else if (act==='home'){ $('#leave').hidden = true; const m = st.mode==='net' ? 'calm' : st.mode; netStop(); st = fresh(); st.mode = m; render(); }
   else if (act==='rules') openRules();
   else if (act==='closeRules') closeRules();
   else if (act==='lobby') openLobby();
@@ -1048,6 +1064,7 @@ document.addEventListener('click', e => {
   else if (act==='mute'){ muted = !muted; b.textContent = muted ? '音效關' : '音效開'; }
 });
 document.addEventListener('keydown', e => {
+  if (!$('#leave').hidden){ if (e.key==='Escape') closeLeave(); return; }
   if (!$('#rules').hidden){ if (e.key==='Escape') closeRules(); return; }
   if (!$('#rank').hidden){ if (e.key==='Escape') closeRank(); return; }
   if (e.target.id==='roomCode' && e.key==='Enter') return joinRoom();
