@@ -16,7 +16,7 @@
   --cut:34px; --line:3px;
   color-scheme:light;
 }
-*{border-radius:0!important}
+:not(.fly){border-radius:0!important}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{background:var(--paper);color:var(--ink);font-family:var(--f-ui);font-weight:500;font-size:15px;line-height:1.65;overflow-x:hidden}
@@ -258,11 +258,17 @@ button{font:inherit;color:inherit}
 .say::before,.say::after{content:"";position:absolute;right:100%;top:50%;translate:0 -50%;border:9px solid transparent;border-right-color:var(--ink);border-left:0}
 .say::after{border-width:5px;border-left:0;border-right-color:var(--white)}
 @keyframes saypop{from{scale:.4;opacity:0}}
-.emo{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,260px)}
-.emo .ghost{min-height:48px;font-family:var(--f-sfx);font-weight:900;font-size:19px}
+/* 四句話直接放在版面上，每顆都是對話框；按下去整顆變泡泡飄走，原地再長出一顆新的 */
+.emo{display:grid;grid-template-columns:1fr 1fr;gap:16px 10px;width:min(100%,300px);padding-bottom:8px}
+.emo .ghost{min-height:48px;padding:6px 10px;border-width:var(--line);font-family:var(--f-sfx);font-weight:900;font-size:20px;line-height:1.3}
+.emo .ghost::before,.fly::before{content:"";position:absolute;left:20px;bottom:-8px;width:10px;height:10px;box-sizing:content-box;background:inherit;border:solid var(--ink);border-width:0 var(--line) var(--line) 0;transform:rotate(45deg)}
+.emo .ghost.regrow{animation:regrow .75s both}
+@keyframes regrow{0%,45%{scale:0;opacity:0}78%{scale:1.1;opacity:1}100%{scale:1}}
 .ghost:disabled{opacity:.45;cursor:default}
-.fly{position:fixed;z-index:30;margin:0;pointer-events:none;translate:-50% -100%;border:var(--line) solid var(--ink);background:var(--white);border-radius:999px!important;padding:5px 18px;font-family:var(--f-sfx);font-weight:900;font-size:22px;animation:fly 1.7s ease-out both}
-@keyframes fly{0%{transform:scale(.5);opacity:0}15%{transform:translateY(-14px) scale(1.08);opacity:1}55%{transform:translate(9px,-110px);opacity:1}100%{transform:translate(-7px,-210px);opacity:0}}
+.fly{position:fixed;z-index:30;box-sizing:border-box;margin:0;pointer-events:none;display:grid;place-items:center;border:var(--line) solid var(--ink);background:var(--white);font-family:var(--f-sfx);font-weight:900;font-size:20px;line-height:1.3;animation:fly 1.8s ease-out both}
+.fly::before{animation:tailoff .25s both}
+@keyframes tailoff{to{opacity:0;scale:0}}
+@keyframes fly{0%{border-radius:0;transform:none}16%{border-radius:60px;transform:translateY(-16px) scale(.92,1.06)}30%{transform:translate(8px,-55px) scale(1)}60%{transform:translate(-8px,-130px);opacity:1}100%{border-radius:60px;transform:translate(7px,-230px) scale(.9);opacity:0}}
 .ask{position:relative;align-self:flex-start;margin:0 0 -2px;background:var(--white);border:var(--line) solid var(--ink);padding:9px 14px;font-weight:800;font-size:16px;animation:rise .22s ease-out}
 .ask::before,.ask::after{content:"";position:absolute;left:34px;top:100%;border:11px solid transparent;border-top-color:var(--ink);border-bottom:0}
 .ask::after{left:38px;border-width:7px;border-bottom:0;border-top-color:var(--white)}
@@ -417,7 +423,7 @@ button,label,input{touch-action:manipulation}
       <li>開房的人選先當哪一方，打 3 局或 6 局，以及每人 100 到 10,000 籌碼。路人配對固定 6 局、1,000 籌碼。</li>
       <li>每局由奴隸方決定押多少，上限是雙方都賠得起的數字。</li>
       <li>兩邊都蓋好牌才會翻開。超過 60 秒沒動作，對手可以判自己贏。</li>
-      <li>打完可以按「再來一把」，兩邊都按才會開始，先後手會對調。也可以按「表情」傳一句話給對方。</li>
+      <li>打完可以按「再來一把」，兩邊都按才會開始，先後手會對調。也可以按下面的對話框傳一句話給對方。</li>
       <li>線上對戰的成績不列入排行榜。</li>
     </ul>
     <h3>操作</h3>
@@ -744,9 +750,9 @@ function overPanel(){
   <div class="tablewrap"><table class="hist"><thead><tr><th>局</th><th>身分</th><th class="num">押注</th><th>決勝</th><th>結果</th><th class="num">變動</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${v ? '' : habit}
   ${v ? '<p class="ask" id="ask" role="status" hidden></p>' : ''}
-  <div class="actions">${v ? '<button class="primary" data-act="rematch" type="button">再來一把</button><button class="ghost" data-act="lobby" type="button">找新對手</button><button class="ghost" data-act="emo" id="emoBtn" type="button" aria-expanded="false" aria-controls="emo">表情</button>'
+  <div class="actions">${v ? '<button class="primary" data-act="rematch" type="button">再來一把</button><button class="ghost" data-act="lobby" type="button">找新對手</button>'
     : '<button class="primary" data-act="again" type="button">再來一局</button><button class="ghost" data-act="home" type="button">回主畫面</button><button class="ghost" data-act="rank" type="button">排行榜</button>'}</div>
-  ${v ? `<div class="emo" id="emo" hidden>${EMOTES.map((t,k) => `<button class="ghost" data-act="say" data-id="${k+1}" type="button">${t}</button>`).join('')}</div>` : ''}`;
+  ${v ? `<div class="emo" id="emo" role="group" aria-label="傳一句話給對方">${EMOTES.map((t,k) => `<button class="ghost" data-act="say" data-id="${k+1}" type="button">${t}</button>`).join('')}</div>` : ''}`;
 }
 
 function openRules(){ $('#rulesTri').innerHTML = triHTML(); $('#rules').hidden = false; $('#rules .primary').focus({preventScroll:true}); }
@@ -966,7 +972,7 @@ function netAgain(){
   const gone = v.gone || v.away, text = gone ? '對方已經離開了。' : v.iAgain ? '已經問對方了，等他回覆……' : v.foeAgain ? '對方想跟你再打一次，你接受嗎？' : '';
   if (ask.textContent !== text){ ask.textContent = text; if (v.foeAgain && !v.iAgain && !gone) sfx('flip'); }
   ask.hidden = !text; btn.disabled = gone || v.iAgain;
-  $('#emoBtn').disabled = gone; if (gone) $('#emo').hidden = true;
+  document.querySelectorAll('#emo button').forEach(b => b.disabled = gone);
   netSays();
 }
 // 表情：自己傳的變泡泡往上飄，對方傳的顯示在標題右邊
@@ -976,20 +982,18 @@ function netSays(){
   const e = (NET.v.says || []).find(x => x.n > NET.sayn && EMOTES[x.id-1]); if (!e) return;
   NET.sayn = e.n; NET.saying = true; NET.chatAt = Date.now();
   const n = NET, id = e.n;
-  el.hidden = true; el.textContent = EMOTES[e.id-1]; void el.offsetWidth; el.hidden = false; sfx('flip');
+  el.hidden = true; el.textContent = EMOTES[e.id-1]; void el.offsetWidth; el.hidden = false; sfx('say'+e.id);
   setTimeout(() => { n.saying = false; if (NET===n) netSays(); }, 900);          // 連續傳來的一句一句顯示
   setTimeout(() => { if (NET===n && n.sayn===id && $('#say')) $('#say').hidden = true; }, 5000);
-}
-function toggleEmo(btn){
-  const box = $('#emo'); box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
-  if (!box.hidden) box.scrollIntoView({block:'nearest'});
 }
 function sendEmo(btn){
   if (NET.emoAt && Date.now()-NET.emoAt < 500) return;
   NET.emoAt = NET.chatAt = Date.now();
   const q = btn.getBoundingClientRect(), p = document.createElement('p');
-  p.className = 'fly'; p.textContent = btn.textContent; p.style.left = q.left+q.width/2+'px'; p.style.top = q.top+'px';
-  document.body.append(p); setTimeout(() => p.remove(), 1700); sfx('place');
+  p.className = 'fly'; p.textContent = btn.textContent;
+  Object.assign(p.style, {left:q.left+'px', top:q.top+'px', width:q.width+'px', height:q.height+'px'});
+  document.body.append(p); setTimeout(() => p.remove(), 1800);
+  btn.classList.remove('regrow'); void btn.offsetWidth; btn.classList.add('regrow'); sfx('say'+btn.dataset.id);
   const n = NET; netCall('ecard_emote', {p_id:+btn.dataset.id}).then(() => { if (NET===n) netPoll(); });
 }
 async function netRematch(btn){
@@ -1092,7 +1096,6 @@ document.addEventListener('click', e => {
   else if (act==='closeRules') closeRules();
   else if (act==='lobby') openLobby();
   else if (act==='rematch') netRematch(b);
-  else if (act==='emo') toggleEmo(b);
   else if (act==='say') sendEmo(b);
   else if (act==='quick') netEnter('ecard_host', {p_open:true});
   else if (act==='host') netEnter('ecard_host', {p_open:false, p_chips:roomChips(), p_emperor:document.querySelector('[name=first]:checked').value==='E', p_rounds:+document.querySelector('[name=total]:checked').value});
@@ -1154,6 +1157,11 @@ function playSfx(k){
   if (k==='place') noise(.1, .8, 2200);
   else if (k==='flip'){ noise(.06, .55, 4200); tone(420, .12, 'triangle', .16); }
   else if (k==='stamp'){ noise(.12, .9, 1400); tone(340, .2, 'triangle', .2, 0, -140); }
+  // 四句話各自的音效：打呼、呵呵笑、狗叫兩聲、收尾兩個音
+  else if (k==='say1'){ tone(330, .5, 'sawtooth', .1, 0, -130); tone(200, .35, 'triangle', .14, .55, 150); }
+  else if (k==='say2'){ tone(620, .11, 'triangle', .2, 0, -130); tone(560, .16, 'triangle', .2, .16, -150); }
+  else if (k==='say3'){ noise(.07, .4, 2600); tone(520, .11, 'sawtooth', .16, 0, -260); tone(560, .13, 'sawtooth', .16, .2, -300); }
+  else if (k==='say4'){ tone(523, .16, 'square', .08); tone(784, .5, 'square', .08, .15); }
   else if (k==='draw') tone(440, .18, 'triangle', .18);
   else if (k==='win'){ tone(294, .9, 'triangle', .16); tone(440, .9, 'triangle', .14, .08); tone(587, 1.1, 'triangle', .14, .16); }
   else if (k==='lose'){ tone(330, .5, 'triangle', .18, 0, -60); tone(220, 1, 'sawtooth', .09, .18, -70); tone(110, 1.1, 'sine', .14, .18); }
