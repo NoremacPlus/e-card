@@ -407,10 +407,7 @@ const $ = s => document.querySelector(s);
 const NAMES = {E:'皇帝', C:'市民', S:'奴隸'};
 const MARK = {E:'帝', C:'民', S:'奴'};
 const RES = {win:'勝', lose:'敗', draw:'平'};
-const HINT = {
-  E:'你拿皇帝。對手的奴隸碰到你的皇帝就輸，所以要錯開他出奴隸的那一張。',
-  S:'你拿奴隸。要在對手出皇帝的同一張打出奴隸，才會贏。'
-};
+const HINT = '皇帝>市民>奴隸>皇帝';
 const REL = {EC:'皇帝壓過市民', CS:'市民壓過奴隸', SE:'奴隸推翻了皇帝'};
 const LINES = {
   set:['……蓋好了。換你。','我已經決定了。','慢慢想，結果不會變。','你的手在抖。','這一張，你猜得到嗎？','別看我的臉，看牌。'],
@@ -569,7 +566,7 @@ function render(){
   const ob = $('#oppHand'); ob.innerHTML = '';
   st.cpuHand.forEach(() => ob.appendChild(cardEl(null, false)));
   $('#line').textContent = st.line || '';
-  $('#hint').textContent = st.phase==='turn' ? HINT[me] : '';
+  $('#hint').textContent = st.phase==='turn' ? HINT : '';
   renderSlots(); renderCenter(); renderHand(); renderLog(); renderOverlay(); netBar();
 }
 function renderSlots(){
