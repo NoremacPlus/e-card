@@ -251,6 +251,18 @@ button{font:inherit;color:inherit}
 .post .seg input{flex:none;width:18px;height:18px;padding:0;margin:0;accent-color:var(--ink)}
 .post .seg #roomChips{width:6em;height:40px;padding:0 10px;font-size:16px;font-weight:800;text-align:right}
 .seg:has(#roomChips){align-items:center}
+/* 對戰總結：標題右邊是對方傳來的話，捲動時也留在上面 */
+.headrow{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:20px;background:var(--white);padding-block:4px}
+.headrow .head{min-width:0}
+.say{position:relative;flex:none;margin:0;border:var(--line) solid var(--ink);background:var(--white);padding:5px 14px;font-family:var(--f-sfx);font-weight:900;font-size:22px;line-height:1.3;animation:saypop .3s cubic-bezier(.2,1.6,.4,1)}
+.say::before,.say::after{content:"";position:absolute;right:100%;top:50%;translate:0 -50%;border:9px solid transparent;border-right-color:var(--ink);border-left:0}
+.say::after{border-width:5px;border-left:0;border-right-color:var(--white)}
+@keyframes saypop{from{scale:.4;opacity:0}}
+.emo{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,260px)}
+.emo .ghost{min-height:48px;font-family:var(--f-sfx);font-weight:900;font-size:19px}
+.ghost:disabled{opacity:.45;cursor:default}
+.fly{position:fixed;z-index:30;margin:0;pointer-events:none;translate:-50% -100%;border:var(--line) solid var(--ink);background:var(--white);border-radius:999px!important;padding:5px 18px;font-family:var(--f-sfx);font-weight:900;font-size:22px;animation:fly 1.7s ease-out both}
+@keyframes fly{0%{transform:scale(.5);opacity:0}15%{transform:translateY(-14px) scale(1.08);opacity:1}55%{transform:translate(9px,-110px);opacity:1}100%{transform:translate(-7px,-210px);opacity:0}}
 .ask{position:relative;align-self:flex-start;margin:0 0 -2px;background:var(--white);border:var(--line) solid var(--ink);padding:9px 14px;font-weight:800;font-size:16px;animation:rise .22s ease-out}
 .ask::before,.ask::after{content:"";position:absolute;left:34px;top:100%;border:11px solid transparent;border-top-color:var(--ink);border-bottom:0}
 .ask::after{left:38px;border-width:7px;border-bottom:0;border-top-color:var(--white)}
@@ -281,6 +293,8 @@ button,label,input{touch-action:manipulation}
   .p-hand{padding:14px 8px 12px}
   .hand{--cw:min(76px,calc((100vw - 76px)/5));gap:6px}
   .panel{padding:22px 16px}
+  .actions:has([data-act=rematch]){gap:8px;flex-wrap:nowrap}
+  .actions:has([data-act=rematch]) button{padding-inline:12px;white-space:nowrap}
   .betgrid{gap:12px}
   .vside{font-size:clamp(40px,12vw,56px);padding:10px 4px}
 }
@@ -403,7 +417,7 @@ button,label,input{touch-action:manipulation}
       <li>開房的人選先當哪一方，打 3 局或 6 局，以及每人 100 到 10,000 籌碼。路人配對固定 6 局、1,000 籌碼。</li>
       <li>每局由奴隸方決定押多少，上限是雙方都賠得起的數字。</li>
       <li>兩邊都蓋好牌才會翻開。超過 60 秒沒動作，對手可以判自己贏。</li>
-      <li>打完可以按「再來一把」，兩邊都按才會開始，先後手會對調。</li>
+      <li>打完可以按「再來一把」，兩邊都按才會開始，先後手會對調。也可以按「表情」傳一句話給對方。</li>
       <li>線上對戰的成績不列入排行榜。</li>
     </ul>
     <h3>操作</h3>
@@ -723,14 +737,16 @@ function overPanel(){
   const rows = st.history.map(h => `<tr><td>${h.round}</td><td>${sideName(h.side)}</td><td class="num">${fmt(h.bet)}</td><td>第 ${h.turn} 張</td><td class="r ${h.res}">${RES[h.res]}</td><td class="num">${h.delta>0?'+':'−'}${fmt(Math.abs(h.delta))}</td></tr>`).join('');
   const habit = st.mode==='habit' ? '' : '<p class="sub">冷血老闆每一張出王牌的機率都一樣，長期來看誰都佔不到便宜，剩下的就是運氣跟押注大小。</p>';
   const why = !v ? '' : v.why==='left' ? (v.winner==='me' ? '對手離開了' : '你離開了') : v.why==='timeout' ? (v.winner==='me' ? '對手超過時間' : '你超過時間') : '';
-  return `${why ? `<p class="kicker">${why}</p>` : ''}<h2 class="head slam">${head}</h2>
+  return `${why ? `<p class="kicker">${why}</p>` : ''}${v ? `<div class="headrow"><h2 class="head slam">${head}</h2><p class="say" id="say" role="status" hidden></p></div>` : `<h2 class="head slam">${head}</h2>`}
   <div class="final"><div><span>剩下籌碼</span><b>${fmt(st.chips)}</b></div><div><span>輸贏</span><b>${net>=0?'+':'−'}${fmt(Math.abs(net))}</b></div></div>
   ${v ? '' : postHTML()}
   ${chartHTML()}
   <div class="tablewrap"><table class="hist"><thead><tr><th>局</th><th>身分</th><th class="num">押注</th><th>決勝</th><th>結果</th><th class="num">變動</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${v ? '' : habit}
   ${v ? '<p class="ask" id="ask" role="status" hidden></p>' : ''}
-  <div class="actions">${v ? '<button class="primary" data-act="rematch" type="button">再來一把</button><button class="ghost" data-act="lobby" type="button">找新對手</button><button class="ghost" data-act="home" type="button">回主畫面</button>' : '<button class="primary" data-act="again" type="button">再來一局</button><button class="ghost" data-act="home" type="button">回主畫面</button>'}<button class="ghost" data-act="rank" type="button">排行榜</button></div>`;
+  <div class="actions">${v ? '<button class="primary" data-act="rematch" type="button">再來一把</button><button class="ghost" data-act="lobby" type="button">找新對手</button><button class="ghost" data-act="emo" id="emoBtn" type="button" aria-expanded="false" aria-controls="emo">表情</button>'
+    : '<button class="primary" data-act="again" type="button">再來一局</button><button class="ghost" data-act="home" type="button">回主畫面</button><button class="ghost" data-act="rank" type="button">排行榜</button>'}</div>
+  ${v ? `<div class="emo" id="emo" hidden>${EMOTES.map((t,k) => `<button class="ghost" data-act="say" data-id="${k+1}" type="button">${t}</button>`).join('')}</div>` : ''}`;
 }
 
 function openRules(){ $('#rulesTri').innerHTML = triHTML(); $('#rules').hidden = false; $('#rules .primary').focus({preventScroll:true}); }
@@ -858,7 +874,7 @@ async function netEnter(fn, args){
 }
 function netBegin(token, v){
   st = fresh(); st.mode = 'net'; st.phase = ''; st.line = ''; busy = false;
-  NET = {token, v:null, game:v.game, overAt:0, done:0, key:'', sent:null, err:'', at:0, timer:0};
+  NET = {token, v:null, sayn:0, saying:false, emoAt:0, chatAt:0, game:v.game, overAt:0, done:0, key:'', sent:null, err:'', at:0, timer:0};
   keepMatch(token);
   st.chips = v.start || 1000;
   for (const e of v.log){           // 重新整理後接回原本的對局
@@ -874,7 +890,7 @@ function netView(v){
   if (NET.v && v.ver < NET.v.ver) return;
   NET.v = v; NET.at = Date.now(); NET.err = '';
   if (v.game !== NET.game){          // 兩邊都按了再來一把：同一桌重開，先後手已由伺服器對調
-    Object.assign(NET, {game:v.game, overAt:0, done:0, key:'', sent:null}); busy = false;
+    Object.assign(NET, {sayn:Math.max(NET.sayn, ...(v.says || []).map(x => x.n)), game:v.game, overAt:0, done:0, key:'', sent:null}); busy = false;
     st = fresh(); st.mode = 'net'; st.phase = ''; st.line = ''; st.chips = v.start || 1000;
     keepMatch(NET.token); closeRank(); closeRules();
   }
@@ -889,7 +905,7 @@ async function netCall(fn, args){
 function netDelay(){
   const v = NET.v;
   if (v.status==='wait') return 3000;
-  if (v.status==='over') return v.iAgain ? 2000 : Date.now()-NET.overAt > 60000 ? 5000 : 3000;
+  if (v.status==='over') return Date.now()-NET.chatAt < 20000 ? 1500 : v.iAgain ? 2000 : Date.now()-NET.overAt > 60000 ? 5000 : 3000;
   const iOwe = v.status==='bet' ? side(v.round)==='S' : !v.myPick;
   return iOwe || busy ? 4000 : v.left > 45 ? 1200 : 2000;
 }
@@ -950,6 +966,31 @@ function netAgain(){
   const gone = v.gone || v.away, text = gone ? '對方已經離開了。' : v.iAgain ? '已經問對方了，等他回覆……' : v.foeAgain ? '對方想跟你再打一次，你接受嗎？' : '';
   if (ask.textContent !== text){ ask.textContent = text; if (v.foeAgain && !v.iAgain && !gone) sfx('flip'); }
   ask.hidden = !text; btn.disabled = gone || v.iAgain;
+  $('#emoBtn').disabled = gone; if (gone) $('#emo').hidden = true;
+  netSays();
+}
+// 表情：自己傳的變泡泡往上飄，對方傳的顯示在標題右邊
+const EMOTES = ['zzz','ㄏㄏ','賽狗','GG'];
+function netSays(){
+  const el = $('#say'); if (!el || NET.saying) return;
+  const e = (NET.v.says || []).find(x => x.n > NET.sayn && EMOTES[x.id-1]); if (!e) return;
+  NET.sayn = e.n; NET.saying = true; NET.chatAt = Date.now();
+  const n = NET, id = e.n;
+  el.hidden = true; el.textContent = EMOTES[e.id-1]; void el.offsetWidth; el.hidden = false; sfx('flip');
+  setTimeout(() => { n.saying = false; if (NET===n) netSays(); }, 900);          // 連續傳來的一句一句顯示
+  setTimeout(() => { if (NET===n && n.sayn===id && $('#say')) $('#say').hidden = true; }, 5000);
+}
+function toggleEmo(btn){
+  const box = $('#emo'); box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
+  if (!box.hidden) box.scrollIntoView({block:'nearest'});
+}
+function sendEmo(btn){
+  if (NET.emoAt && Date.now()-NET.emoAt < 500) return;
+  NET.emoAt = NET.chatAt = Date.now();
+  const q = btn.getBoundingClientRect(), p = document.createElement('p');
+  p.className = 'fly'; p.textContent = btn.textContent; p.style.left = q.left+q.width/2+'px'; p.style.top = q.top+'px';
+  document.body.append(p); setTimeout(() => p.remove(), 1700); sfx('place');
+  const n = NET; netCall('ecard_emote', {p_id:+btn.dataset.id}).then(() => { if (NET===n) netPoll(); });
 }
 async function netRematch(btn){
   btn.disabled = true;
@@ -1051,6 +1092,8 @@ document.addEventListener('click', e => {
   else if (act==='closeRules') closeRules();
   else if (act==='lobby') openLobby();
   else if (act==='rematch') netRematch(b);
+  else if (act==='emo') toggleEmo(b);
+  else if (act==='say') sendEmo(b);
   else if (act==='quick') netEnter('ecard_host', {p_open:true});
   else if (act==='host') netEnter('ecard_host', {p_open:false, p_chips:roomChips(), p_emperor:document.querySelector('[name=first]:checked').value==='E', p_rounds:+document.querySelector('[name=total]:checked').value});
   else if (act==='join') joinRoom();
