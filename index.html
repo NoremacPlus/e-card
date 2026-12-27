@@ -284,11 +284,12 @@ button,label,input{touch-action:manipulation}
   .vside{font-size:clamp(40px,12vw,56px);padding:10px 4px}
 }
 /* 游標移上按鈕時，白色由右往左填滿，再由右往左填回；用反相疊色，字一直看得到 */
-:is(.primary,.ghost,.tbtn,.tab){position:relative}
+:is(.primary,.ghost,.tbtn,.tab,.modes label){position:relative}
+.modes label{background:var(--white);isolation:isolate}
 :is(.primary,.ghost,.tbtn,.tab,.close),.front{isolation:isolate}
 @media (hover:hover){
   .tab[aria-pressed="false"]:hover{background-color:#c4c4be}
-  :is(.primary,.ghost,.tbtn,.tab,.close):hover:not(:disabled)::after,.handcard:hover:not(:disabled) .front::after{
+  :is(.primary,.ghost,.tbtn,.tab,.close):hover:not(:disabled)::after,.handcard:hover:not(:disabled) .front::after,.modes label:hover::after{
     content:"";position:absolute;inset:0;pointer-events:none;background:#fff;mix-blend-mode:difference;
     clip-path:inset(0 100% 0 0);animation:sweep .75s}
 }
