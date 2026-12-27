@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>E 牌對局</title>
-<meta name="description" content="E 牌（皇帝牌、E-Card）單人紙牌賭局，對手是電腦莊家。玩家輪流當皇帝方和奴隸方，押注籌碼打 12 局，結算時有籌碼變化折線圖，也能把成績送上排行榜，還可以線上配對路人或用房號跟朋友對戰。黑白漫畫原稿風格，配一種朱紅。">
+<meta name="description" content="E 牌（皇帝牌、E-Card）單人紙牌賭局，對手是電腦。玩家輪流當皇帝方和奴隸方，押注籌碼打 12 局，結算時有籌碼變化折線圖，也能把成績送上排行榜，還可以線上配對路人或用房號跟朋友對戰。黑白漫畫原稿風格，配一種朱紅。">
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+Hei+HK:wght@500;800&family=Chiron+Sung+HK:wght@700;900&display=swap">
 <style>
-/* 一頁漫畫原稿：新聞紙底、純黑墨線、白色格線分格；莊家格與對決格之間斜切，對決格塗黑加集中線；全頁只在蓋章時用一種朱紅 */
+/* 一頁漫畫原稿：新聞紙底、純黑墨線、白色格線分格；對手格與對決格之間斜切，對決格塗黑加集中線；全頁只在蓋章時用一種朱紅 */
 :root{
   --paper:#e3e3de; --white:#fbfbf8; --ink:#000; --tone:#5a5a56; --tone-2:#9a9a94; --seal:#b11f22;
   --f-ui:"Chiron Hei HK","Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
@@ -262,7 +262,7 @@ button,label,input{touch-action:manipulation}
 .slotwrap small{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .betcol .minis{flex-wrap:nowrap;--cw:clamp(30px,11vw,56px);gap:clamp(3px,1vw,6px)}
 @media (pointer:coarse){body::after{display:none}}
-/* 手機：標題和按鈕一列、數字四格一列；莊家格壓扁，讓手牌不用捲動就看得到 */
+/* 手機：標題和按鈕一列、數字四格一列；對手格壓扁，讓手牌不用捲動就看得到 */
 @media (max-width:600px){
   .page{padding-block:10px 16px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));gap:8px}
   .strip{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px 10px}
@@ -311,13 +311,13 @@ button,label,input{touch-action:manipulation}
 
   <main class="sheet">
     <section class="p-opp"><div class="in">
-      <div class="caption" id="oppSide">莊家</div>
+      <div class="caption" id="oppSide">對手</div>
       <div class="backs" id="oppHand"></div>
       <p class="balloon" id="line"></p>
     </div></section>
 
     <section class="p-duel" id="duel">
-      <div class="slotwrap"><small id="foeLabel">莊家</small><div class="slot" id="slotCpu"></div></div>
+      <div class="slotwrap"><small id="foeLabel">對手</small><div class="slot" id="slotCpu"></div></div>
       <div class="center">
         <div class="turnno" id="turnNo"></div>
         <div class="banner" id="banner"></div>
@@ -374,7 +374,7 @@ button,label,input{touch-action:manipulation}
     <h3>一局怎麼打</h3>
     <ul>
       <li>皇帝方拿皇帝 1 張、市民 4 張；奴隸方拿奴隸 1 張、市民 4 張。</li>
-      <li>莊家先蓋一張牌，你再選一張，兩張同時翻開。</li>
+      <li>對手先蓋一張牌，你再選一張，兩張同時翻開。</li>
       <li>只要有人打出皇帝或奴隸，這一局就分出勝負。</li>
       <li>奴隸方只有在奴隸碰上皇帝時會贏，其他情況都是皇帝方贏。</li>
     </ul>
@@ -416,7 +416,7 @@ const LINES = {
   cpuLose:['……被你看穿了。','好直覺。','這次算你的。','嘖。']
 };
 
-/* 會露出破綻的莊家：蓋牌時大多會說一句和那張牌有關的話，其餘時候說普通台詞 */
+/* 會露出破綻的對手：蓋牌時大多會說一句和那張牌有關的話，其餘時候說普通台詞 */
 const TELL_RATE = .7;
 const TELLS = {
   E:['今天的燈，好像特別亮。','坐得高，風也大。','我不習慣低頭。','有些東西，丟了會心疼。','背挺直一點，這樣才像樣。'],
@@ -690,7 +690,7 @@ function chartHTML(){
 function overPanel(){
   const net = st.chips - startChips();
   const v = NET?.v, foe = esc(foeName());
-  const head = v ? (v.winner==='me' ? '你贏了' : v.winner==='foe' ? `${foe} 贏了` : '平分秋色') : st.chips < 10 ? '籌碼輸光了...' : net > 0 ? '你贏了莊家' : net < 0 ? '莊家贏了' : '平分秋色';
+  const head = v ? (v.winner==='me' ? '你贏了' : v.winner==='foe' ? `${foe} 贏了` : '平分秋色') : st.chips < 10 ? '籌碼輸光了...' : net > 0 ? '你贏了對手' : net < 0 ? '對手贏了' : '平分秋色';
   const rows = st.history.map(h => `<tr><td>${h.round}</td><td>${sideName(h.side)}</td><td class="num">${fmt(h.bet)}</td><td>第 ${h.turn} 張</td><td class="r ${h.res}">${RES[h.res]}</td><td class="num">${h.delta>0?'+':'−'}${fmt(Math.abs(h.delta))}</td></tr>`).join('');
   const habit = st.mode==='habit' ? '' : '<p class="sub">冷血老闆每一張出王牌的機率都一樣，長期來看誰都佔不到便宜，剩下的就是運氣跟押注大小。</p>';
   const why = !v ? '' : v.why==='left' ? (v.winner==='me' ? '對手離開了' : '你離開了') : v.why==='timeout' ? (v.winner==='me' ? '對手超過時間' : '你超過時間') : '';
@@ -802,7 +802,7 @@ document.addEventListener('input', e => { if (e.target.id==='nick' || e.target.i
 /* 連線對戰：伺服器（Supabase 函式）決定一切，這裡每 1.2 到 5 秒問一次最新狀態（見 netDelay），再照順序播放翻牌 */
 let NET = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const foeName = () => NET ? (NET.v?.foe || '對手') : '莊家';
+const foeName = () => NET?.v?.foe || '對手';
 const keepMatch = t => { try { t ? sessionStorage.setItem('ecard-match', t) : sessionStorage.removeItem('ecard-match'); } catch(e){} };
 const netHand = picked => { const a = [side(st.round), ...Array(5 - st.turn).fill('C')]; if (picked) removeOne(a, picked); return a; };
 
