@@ -924,11 +924,17 @@ function netAgain(){
   ask.hidden = !text; btn.disabled = gone || v.iAgain;
 }
 async function netRematch(btn){
-  keepMatch(NET.token);
   btn.disabled = true;
   if (!await netCall('ecard_again', {}) && $('#ask')){ $('#ask').hidden = false; $('#ask').textContent = '沒有送出成功，請再按一次。'; btn.disabled = false; }
   netPoll();
 }
+// 總結畫面上關掉或重新整理網頁也算離開：用 sendBeacon，頁面消失前也送得出去
+addEventListener('pagehide', () => {
+  if (NET?.v?.status==='over' && !NET.v.gone) navigator.sendBeacon(`${SB_URL}/rest/v1/rpc/ecard_leave?apikey=${SB_KEY}`, new URLSearchParams({p_token:NET.token}));
+});
+addEventListener('pageshow', e => { if (e.persisted && NET?.v?.status==='over') openLobby(); });
+// 切回這個分頁時立刻更新一次，不等下一輪
+document.addEventListener('visibilitychange', async () => { const n = NET; if (document.hidden || !n?.v) return; await netCall('ecard_state', {}); if (NET===n) netPoll(); });
 async function netBet(){
   const b = $('#panel .primary'); b.disabled = true;
   if (!await netCall('ecard_bet', {p_round:st.round, p_bet:Math.min(st.bet, maxBet())})) b.disabled = false;
