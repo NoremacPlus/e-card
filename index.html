@@ -142,6 +142,8 @@ button{font:inherit;color:inherit}
 .head{font-family:var(--f-sfx);font-weight:900;font-size:clamp(28px,6.5vw,40px);line-height:1.2;text-wrap:balance}
 .sub{margin:0;text-wrap:pretty}
 .minis{display:flex;gap:6px;align-items:center;flex-wrap:wrap;--cw:clamp(40px,11vw,56px)}
+.minis.big{--cw:clamp(50px,15.5vw,96px);flex-wrap:nowrap;justify-content:space-between}
+.minis.big .card{flex:0 1 var(--cw);min-width:0}
 .minis .arrow{font-family:var(--f-sfx);font-weight:900;font-size:20px}
 
 .betgrid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start}
@@ -318,10 +320,10 @@ button,label,input{touch-action:manipulation}
   <div class="panel" role="dialog" aria-labelledby="rankTitle">
     <button class="close" data-act="closeRank" type="button" aria-label="關閉">×</button>
     <h2 class="head" id="rankTitle">全球排行榜</h2>
-    <p class="sub">比整場結束時剩下的籌碼，每人只留最高的一次。兩位莊家分開排名。</p>
+    <p class="sub">比整場結束時剩下的籌碼，每人只留最高的一次。兩位對手分開排名。</p>
     <div class="tabs">
-      <button class="tab" data-act="tab" data-m="calm" type="button">冷血莊家</button>
-      <button class="tab" data-act="tab" data-m="habit" type="button">有習慣的莊家</button>
+      <button class="tab" data-act="tab" data-m="calm" type="button">冷血老闆</button>
+      <button class="tab" data-act="tab" data-m="habit" type="button">剛上任的負責人</button>
     </div>
     <table class="hist rank" id="rankTable"><thead><tr><th>名次</th><th>玩家</th><th class="num">籌碼</th></tr></thead><tbody id="rankBody"></tbody></table>
     <p class="payout" id="rankMsg" role="status"></p>
@@ -385,6 +387,14 @@ const LINES = {
   cpuLose:['……被你看穿了。','好直覺。','這次算你的。','嘖。']
 };
 
+/* 會露出破綻的莊家：蓋牌時大多會說一句和那張牌有關的話，其餘時候說普通台詞 */
+const TELL_RATE = .7;
+const TELLS = {
+  E:['今天的燈，好像特別亮。','坐得高，風也大。','我不習慣低頭。','有些東西，丟了會心疼。','背挺直一點，這樣才像樣。'],
+  C:['外面街上，人還是那麼多。','急什麼，日子還長。','晚點該去買菜了。','今天跟昨天，也沒什麼不同。','普通一點，沒什麼不好。'],
+  S:['領口有點緊……沒事。','忍久了，總會等到那一天。','沒什麼可失去的人，最可怕。','這地板，真涼。','你聽過鐵鏽的味道嗎？']
+};
+
 const rays = Array.from({length:24},(_,i)=>{const a=i*Math.PI/12,c=Math.cos(a),s=Math.sin(a);
   return `<line x1="${(50+c*31).toFixed(1)}" y1="${(44+s*31).toFixed(1)}" x2="${(50+c*41).toFixed(1)}" y2="${(44+s*41).toFixed(1)}"/>`}).join('');
 const chain = Array.from({length:8},(_,i)=>{const t=i/7,x=56+14*t,y=66-64*t;
@@ -421,7 +431,7 @@ const cardHTML = (t, up=true) => cardEl(t, up).outerHTML;
 function fill(el, t){ el.dataset.t = t; el.querySelector('.front').innerHTML = front(t); }
 
 const fresh = () => ({phase:'title', mode:'calm', round:1, chips:1000, bet:100, hand:[], cpuHand:[], turn:1,
-  cpuPick:null, myPick:null, revealed:false, banner:null, roundLog:[], history:[], habit:{E:1,S:5}, line:'坐吧。規則很簡單，難的是人心。'});
+  cpuPick:null, myPick:null, revealed:false, banner:null, roundLog:[], history:[], line:'坐吧。規則很簡單，難的是人心。'});
 let st = fresh(), busy = false, muted = false;
 
 const side = r => (Math.floor((r-1)/3) % 2 === 0) !== (NET?.v?.me === 2) !== !!NET?.v?.flip ? 'E' : 'S';
@@ -437,15 +447,12 @@ const sideName = s => s==='E' ? '皇帝方' : '奴隸方';
 
 function cpuChoose(){
   const sp = other(side(st.round));
-  const w = [1,1,1,1,1];
-  if (st.mode === 'habit') w[st.habit[sp]-1] = 5;
-  const rest = w.slice(st.turn-1).reduce((a,b)=>a+b, 0);
-  return Math.random() < w[st.turn-1]/rest ? sp : 'C';
+  return Math.random() < 1/(6-st.turn) ? sp : 'C';
 }
+const setLine = () => pick(st.mode==='habit' && Math.random() < TELL_RATE ? TELLS[st.cpuPick] : LINES.set);
 
 function newGame(mode){
   st = fresh(); st.mode = mode;
-  st.habit = {E:1+Math.floor(Math.random()*5), S:1+Math.floor(Math.random()*5)};
   toBet();
 }
 function toBet(){
@@ -463,7 +470,7 @@ function cpuSet(){
   busy = true;
   st.cpuPick = cpuChoose(); removeOne(st.cpuHand, st.cpuPick);
   st.myPick = null; st.revealed = false; st.banner = null;
-  st.line = pick(LINES.set);
+  st.line = setLine();
   render(); sfx('place');
   $('#slotCpu .card')?.classList.add('drop');
   setTimeout(() => { busy = false; renderHand(); if (!TOUCH) $('#hand .handcard')?.focus({preventScroll:true}); }, 420);
@@ -578,12 +585,12 @@ function renderOverlay(){
 const triHTML = () => `${cardHTML('E')}<span class="arrow">›</span>${cardHTML('C')}<span class="arrow">›</span>${cardHTML('S')}<span class="arrow">›</span>${cardHTML('E')}`;
 function titlePanel(){
   return `<div class="logo"><b>E</b>牌</div>
-  <p class="tag">三種身分，五張牌，同時翻開。</p>
-  <div class="minis">${triHTML()}</div>
-  <p class="sub">皇帝勝市民，市民勝奴隸，奴隸勝皇帝。奴隸方很難贏，所以贏了拿 5 倍。打 12 局，每 3 局換邊。</p>
-  <fieldset class="modes"><legend>選一位莊家</legend>
-    <label for="m-calm"><input type="radio" name="mode" id="m-calm" value="calm" ${st.mode==='calm'?'checked':''}><span><b>冷血莊家</b>理論上最好的打法：王牌出在哪一張的機率完全平均，讀不出來。</span></label>
-    <label for="m-habit"><input type="radio" name="mode" id="m-habit" value="habit" ${st.mode==='habit'?'checked':''}><span><b>有習慣的莊家</b>偏愛在某一張出王牌。多看幾局，抓得到就能賺。</span></label>
+  <p class="tag">皇帝勝市民，市民勝奴隸，奴隸勝皇帝。</p>
+  <div class="minis big">${triHTML()}</div>
+  <p class="sub">奴隸方勝算較小，因此奴隸方的賠率為 5 倍。共 12 局，每 3 局換邊。</p>
+  <fieldset class="modes"><legend>選擇對手</legend>
+    <label for="m-calm"><input type="radio" name="mode" id="m-calm" value="calm" ${st.mode==='calm'?'checked':''}><span><b>冷血老闆</b>無法預測，隨機出牌。</span></label>
+    <label for="m-habit"><input type="radio" name="mode" id="m-habit" value="habit" ${st.mode==='habit'?'checked':''}><span><b>剛上任的負責人</b>蓋牌時說的話，偶爾會洩漏他出了什麼。</span></label>
   </fieldset>
   <div class="actions"><button class="primary" data-act="start" type="button">入座</button><button class="ghost" data-act="lobby" type="button">線上對戰</button><button class="ghost" data-act="rules" type="button">完整規則</button><button class="ghost" data-act="rank" type="button">排行榜</button></div>`;
 }
@@ -641,7 +648,7 @@ function overPanel(){
   const v = NET?.v, foe = esc(foeName());
   const head = v ? (v.winner==='me' ? '你贏了' : v.winner==='foe' ? `${foe} 贏了` : '平分秋色') : st.chips < 10 ? '籌碼輸光了' : net > 0 ? '你贏了莊家' : net < 0 ? '莊家贏了' : '平分秋色';
   const rows = st.history.map(h => `<tr><td>${h.round}</td><td>${sideName(h.side)}</td><td class="num">${fmt(h.bet)}</td><td>第 ${h.turn} 張</td><td class="r ${h.res}">${RES[h.res]}</td><td class="num">${h.delta>0?'+':'−'}${fmt(Math.abs(h.delta))}</td></tr>`).join('');
-  const habit = st.mode==='habit' ? `<p class="sub">這位莊家的習慣：當皇帝方時愛在第 ${st.habit.E} 張出皇帝，當奴隸方時愛在第 ${st.habit.S} 張出奴隸。</p>` : '<p class="sub">冷血莊家每一張出王牌的機率都一樣，長期來看誰都佔不到便宜，剩下的就是運氣跟押注大小。</p>';
+  const habit = st.mode==='habit' ? `<p class="sub">這位負責人蓋牌時，十句話裡大約有七句藏著破綻，其他只是隨口說說。</p>` : '<p class="sub">冷血老闆每一張出王牌的機率都一樣，長期來看誰都佔不到便宜，剩下的就是運氣跟押注大小。</p>';
   const why = !v ? '' : v.why==='left' ? (v.winner==='me' ? '對手離開了' : '你離開了') : v.why==='timeout' ? (v.winner==='me' ? '對手超過時間' : '你超過時間') : '';
   return `<p class="kicker">${why || (st.history.length < total() ? `打了 ${st.history.length} 局就結束了` : `${total()} 局打完了`)}</p><h2 class="head">${head}</h2>
   <div class="final"><div><span>剩下籌碼</span><b>${fmt(st.chips)}</b></div><div><span>輸贏</span><b>${net>=0?'+':'−'}${fmt(Math.abs(net))}</b></div></div>
